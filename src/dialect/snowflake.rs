@@ -483,9 +483,6 @@ impl Dialect for SnowflakeDialect {
 
             Keyword::GLOBAL if parser.peek_keyword(Keyword::FULL) => false,
 
-            // KEY is not an alias when it starts an FK join constraint: KEY (cols) -> ref (cols)
-            Keyword::KEY if parser.peek_fk_join_after_parens() => false,
-
             // Reserved keywords by the Snowflake dialect, which seem to be less strictive
             // than what is listed in `keywords::RESERVED_FOR_TABLE_ALIAS`. The following
             // keywords were tested with the this statement: `SELECT <KW>.* FROM tbl <KW>`.

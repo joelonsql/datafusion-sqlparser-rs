@@ -2292,7 +2292,7 @@ impl fmt::Display for Join {
                         } => {
                             write!(
                                 f,
-                                " KEY ({}) {} {} ({})",
+                                " FOR KEY ({}) {} {} ({})",
                                 display_comma_separated(local_cols),
                                 direction,
                                 ref_table,

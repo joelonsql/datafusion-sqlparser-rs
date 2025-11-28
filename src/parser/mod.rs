@@ -4123,45 +4123,6 @@ impl<'a> Parser<'a> {
         matched
     }
 
-    /// Returns true if we appear to be at an FK join constraint pattern:
-    /// `(cols) -> ref_table (cols)` or `(cols) <- ref_table (cols)`
-    ///
-    /// This is used by dialects to distinguish `KEY (...)` as an FK join constraint
-    /// from `key(...)` as a table alias with column renames.
-    ///
-    /// Assumes the next token is `(` (the opening paren of the columns list).
-    pub fn peek_fk_join_after_parens(&self) -> bool {
-        // Start at offset 0 which is `(`
-        if !matches!(self.peek_nth_token_ref(0).token, Token::LParen) {
-            return false;
-        }
-
-        // Scan forward to find the matching `)`
-        let mut depth = 1;
-        let mut n = 1;
-        loop {
-            let token = &self.peek_nth_token_ref(n).token;
-            match token {
-                Token::LParen => depth += 1,
-                Token::RParen => {
-                    depth -= 1;
-                    if depth == 0 {
-                        break;
-                    }
-                }
-                Token::EOF => return false,
-                _ => {}
-            }
-            n += 1;
-        }
-
-        // n is now at the closing `)`, check the next token for `->` or `<-`
-        matches!(
-            self.peek_nth_token_ref(n + 1).token,
-            Token::Arrow | Token::LArrow
-        )
-    }
-
     /// Advances to the next non-whitespace token and returns a copy.
     ///
     /// Please use [`Self::advance_token`] and [`Self::get_current_token`] to
@@ -15232,8 +15193,8 @@ impl<'a> Parser<'a> {
     pub fn parse_join_constraint(&mut self, natural: bool) -> Result<JoinConstraint, ParserError> {
         if natural {
             Ok(JoinConstraint::Natural)
-        } else if self.parse_keyword(Keyword::KEY) {
-            // FK join: KEY (local_cols) -> ref_table (ref_cols)
+        } else if self.parse_keywords(&[Keyword::FOR, Keyword::KEY]) {
+            // FK join: FOR KEY (local_cols) -> ref_table (ref_cols)
             self.parse_fk_join_constraint()
         } else if self.parse_keyword(Keyword::ON) {
             let constraint = self.parse_expr()?;

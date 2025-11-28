@@ -17920,7 +17920,7 @@ fn parse_fk_join() {
     }
 
     // Basic FK join with forward direction (->)
-    let sql = "SELECT * FROM foo JOIN bar KEY (bar_foo_id) -> foo (foo_id)";
+    let sql = "SELECT * FROM foo JOIN bar FOR KEY (bar_foo_id) -> foo (foo_id)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     assert_eq!(
@@ -17934,7 +17934,7 @@ fn parse_fk_join() {
     );
 
     // FK join with reverse direction (<-)
-    let sql = "SELECT * FROM bar JOIN foo KEY (foo_id) <- bar (bar_foo_id)";
+    let sql = "SELECT * FROM bar JOIN foo FOR KEY (foo_id) <- bar (bar_foo_id)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     assert_eq!(
@@ -17948,7 +17948,7 @@ fn parse_fk_join() {
     );
 
     // FK join with multiple columns
-    let sql = "SELECT * FROM foo JOIN bar KEY (col1, col2) -> foo (id1, id2)";
+    let sql = "SELECT * FROM foo JOIN bar FOR KEY (col1, col2) -> foo (id1, id2)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     assert_eq!(
@@ -17962,7 +17962,7 @@ fn parse_fk_join() {
     );
 
     // LEFT JOIN with FK constraint
-    let sql = "SELECT * FROM foo LEFT JOIN bar KEY (bar_foo_id) -> foo (foo_id)";
+    let sql = "SELECT * FROM foo LEFT JOIN bar FOR KEY (bar_foo_id) -> foo (foo_id)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     assert_eq!(
@@ -17975,8 +17975,8 @@ fn parse_fk_join() {
         ))
     );
 
-    // Test "key" as table alias (no conflict with KEY keyword)
-    let sql = "SELECT * FROM foo JOIN bar key KEY (bar_foo_id) -> foo (foo_id)";
+    // Test "key" as table alias (no conflict with FOR KEY keywords)
+    let sql = "SELECT * FROM foo JOIN bar key FOR KEY (bar_foo_id) -> foo (foo_id)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     // Check alias is "key"
@@ -17987,7 +17987,7 @@ fn parse_fk_join() {
     }
 
     // Test "key" as alias with column renaming
-    let sql = "SELECT * FROM foo JOIN bar key (bar_id, bar_foo_id_renamed) KEY (bar_foo_id_renamed) -> foo (foo_id)";
+    let sql = "SELECT * FROM foo JOIN bar key (bar_id, bar_foo_id_renamed) FOR KEY (bar_foo_id_renamed) -> foo (foo_id)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     // Check alias is "key" with column definitions
@@ -18000,7 +18000,7 @@ fn parse_fk_join() {
     }
 
     // Test AS key with column renaming + FK join
-    let sql = "SELECT * FROM foo JOIN bar AS key (bar_id, bar_foo_id_renamed) KEY (bar_foo_id_renamed) -> foo (foo_id)";
+    let sql = "SELECT * FROM foo JOIN bar AS key (bar_id, bar_foo_id_renamed) FOR KEY (bar_foo_id_renamed) -> foo (foo_id)";
     let select = verified_only_select(sql);
     let join = &only(&select.from).joins[0];
     // Check alias is "key" with explicit AS
