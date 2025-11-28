@@ -1048,6 +1048,11 @@ pub trait Dialect: Debug + Any {
     /// When explicit is true, the keyword is preceded by an `AS` word. Parser is provided
     /// to enable looking ahead if needed.
     fn is_table_factor_alias(&self, explicit: bool, kw: &Keyword, parser: &mut Parser) -> bool {
+        // KEY is not an alias when it starts an FK join constraint: KEY (cols) -> ref (cols)
+        // We need to look past the parenthesized column list to check for -> or <-
+        if *kw == Keyword::KEY && parser.peek_fk_join_after_parens() {
+            return false;
+        }
         explicit || self.is_table_alias(kw, parser)
     }
 

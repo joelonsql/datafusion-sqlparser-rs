@@ -134,7 +134,11 @@ impl Dialect for MySqlDialect {
         true
     }
 
-    fn is_table_factor_alias(&self, explicit: bool, kw: &Keyword, _parser: &mut Parser) -> bool {
+    fn is_table_factor_alias(&self, explicit: bool, kw: &Keyword, parser: &mut Parser) -> bool {
+        // KEY is not an alias when it starts an FK join constraint: KEY (cols) -> ref (cols)
+        if *kw == Keyword::KEY && parser.peek_fk_join_after_parens() {
+            return false;
+        }
         explicit
             || (!keywords::RESERVED_FOR_TABLE_ALIAS.contains(kw)
                 && !RESERVED_FOR_TABLE_ALIAS_MYSQL.contains(kw))

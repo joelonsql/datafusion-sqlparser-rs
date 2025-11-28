@@ -2177,6 +2177,18 @@ impl Spanned for JoinConstraint {
             JoinConstraint::Using(vec) => union_spans(vec.iter().map(|i| i.span())),
             JoinConstraint::Natural => Span::empty(),
             JoinConstraint::None => Span::empty(),
+            JoinConstraint::ForeignKey {
+                local_cols,
+                ref_table,
+                ref_cols,
+                ..
+            } => union_spans(
+                local_cols
+                    .iter()
+                    .map(|i| i.span)
+                    .chain(core::iter::once(ref_table.span))
+                    .chain(ref_cols.iter().map(|i| i.span)),
+            ),
         }
     }
 }

@@ -212,6 +212,8 @@ pub enum Token {
     Placeholder(String),
     /// `->`, used as a operator to extract json field in PostgreSQL
     Arrow,
+    /// `<-`, left arrow for FK joins
+    LArrow,
     /// `->>`, used as a operator to extract json field as text in PostgreSQL
     LongArrow,
     /// `#>`, extracts JSON sub-object at the specified path
@@ -373,6 +375,7 @@ impl fmt::Display for Token {
             Token::VerticalBarShiftRight => f.write_str("|>>"),
             Token::Placeholder(ref s) => write!(f, "{s}"),
             Token::Arrow => write!(f, "->"),
+            Token::LArrow => write!(f, "<-"),
             Token::LongArrow => write!(f, "->>"),
             Token::HashArrow => write!(f, "#>"),
             Token::HashLongArrow => write!(f, "#>>"),
@@ -1489,13 +1492,13 @@ impl<'a> Tokenizer<'a> {
                             }
                         }
                         Some('<') => self.consume_for_binop(chars, "<<", Token::ShiftLeft),
-                        Some('-') if self.dialect.supports_geometric_types() => {
+                        Some('-') => {
                             chars.next(); // consume
                             match chars.peek() {
-                                Some('>') => {
+                                Some('>') if self.dialect.supports_geometric_types() => {
                                     self.consume_for_binop(chars, "<->", Token::TwoWayArrow)
                                 }
-                                _ => self.start_binop_opt(chars, "<-", None),
+                                _ => self.start_binop(chars, "<-", Token::LArrow),
                             }
                         }
                         Some('^') if self.dialect.supports_geometric_types() => {

@@ -2284,6 +2284,21 @@ impl fmt::Display for Join {
                         JoinConstraint::Using(attrs) => {
                             write!(f, " USING({})", display_comma_separated(attrs))
                         }
+                        JoinConstraint::ForeignKey {
+                            local_cols,
+                            direction,
+                            ref_table,
+                            ref_cols,
+                        } => {
+                            write!(
+                                f,
+                                " KEY ({}) {} {} ({})",
+                                display_comma_separated(local_cols),
+                                direction,
+                                ref_table,
+                                display_comma_separated(ref_cols)
+                            )
+                        }
                         _ => Ok(()),
                     }
                 }
@@ -2440,6 +2455,26 @@ pub enum JoinOperator {
     StraightJoin(JoinConstraint),
 }
 
+/// Direction of a foreign key join
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum FkJoinDirection {
+    /// `->` Forward join (child to parent, following FK direction)
+    Forward,
+    /// `<-` Reverse join (parent to child, against FK direction)
+    Reverse,
+}
+
+impl fmt::Display for FkJoinDirection {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            FkJoinDirection::Forward => write!(f, "->"),
+            FkJoinDirection::Reverse => write!(f, "<-"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
@@ -2448,6 +2483,13 @@ pub enum JoinConstraint {
     Using(Vec<ObjectName>),
     Natural,
     None,
+    /// Foreign key join: `KEY (local_cols) -> ref_table (ref_cols)`
+    ForeignKey {
+        local_cols: Vec<Ident>,
+        direction: FkJoinDirection,
+        ref_table: Ident,
+        ref_cols: Vec<Ident>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]

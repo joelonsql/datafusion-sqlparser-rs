@@ -17901,3 +17901,115 @@ fn test_parse_set_session_authorization() {
         }))
     );
 }
+
+#[test]
+fn parse_fk_join() {
+    // Helper to create FK join constraint
+    fn fk_join_constraint(
+        local_cols: Vec<&str>,
+        direction: FkJoinDirection,
+        ref_table: &str,
+        ref_cols: Vec<&str>,
+    ) -> JoinConstraint {
+        JoinConstraint::ForeignKey {
+            local_cols: local_cols.into_iter().map(|c| Ident::new(c)).collect(),
+            direction,
+            ref_table: Ident::new(ref_table),
+            ref_cols: ref_cols.into_iter().map(|c| Ident::new(c)).collect(),
+        }
+    }
+
+    // Basic FK join with forward direction (->)
+    let sql = "SELECT * FROM foo JOIN bar KEY (bar_foo_id) -> foo (foo_id)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    assert_eq!(
+        join.join_operator,
+        JoinOperator::Join(fk_join_constraint(
+            vec!["bar_foo_id"],
+            FkJoinDirection::Forward,
+            "foo",
+            vec!["foo_id"]
+        ))
+    );
+
+    // FK join with reverse direction (<-)
+    let sql = "SELECT * FROM bar JOIN foo KEY (foo_id) <- bar (bar_foo_id)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    assert_eq!(
+        join.join_operator,
+        JoinOperator::Join(fk_join_constraint(
+            vec!["foo_id"],
+            FkJoinDirection::Reverse,
+            "bar",
+            vec!["bar_foo_id"]
+        ))
+    );
+
+    // FK join with multiple columns
+    let sql = "SELECT * FROM foo JOIN bar KEY (col1, col2) -> foo (id1, id2)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    assert_eq!(
+        join.join_operator,
+        JoinOperator::Join(fk_join_constraint(
+            vec!["col1", "col2"],
+            FkJoinDirection::Forward,
+            "foo",
+            vec!["id1", "id2"]
+        ))
+    );
+
+    // LEFT JOIN with FK constraint
+    let sql = "SELECT * FROM foo LEFT JOIN bar KEY (bar_foo_id) -> foo (foo_id)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    assert_eq!(
+        join.join_operator,
+        JoinOperator::Left(fk_join_constraint(
+            vec!["bar_foo_id"],
+            FkJoinDirection::Forward,
+            "foo",
+            vec!["foo_id"]
+        ))
+    );
+
+    // Test "key" as table alias (no conflict with KEY keyword)
+    let sql = "SELECT * FROM foo JOIN bar key KEY (bar_foo_id) -> foo (foo_id)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    // Check alias is "key"
+    if let TableFactor::Table { alias, .. } = &join.relation {
+        assert_eq!(alias.as_ref().unwrap().name.value, "key");
+    } else {
+        panic!("Expected TableFactor::Table");
+    }
+
+    // Test "key" as alias with column renaming
+    let sql = "SELECT * FROM foo JOIN bar key (bar_id, bar_foo_id_renamed) KEY (bar_foo_id_renamed) -> foo (foo_id)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    // Check alias is "key" with column definitions
+    if let TableFactor::Table { alias, .. } = &join.relation {
+        let alias = alias.as_ref().unwrap();
+        assert_eq!(alias.name.value, "key");
+        assert_eq!(alias.columns.len(), 2);
+    } else {
+        panic!("Expected TableFactor::Table");
+    }
+
+    // Test AS key with column renaming + FK join
+    let sql = "SELECT * FROM foo JOIN bar AS key (bar_id, bar_foo_id_renamed) KEY (bar_foo_id_renamed) -> foo (foo_id)";
+    let select = verified_only_select(sql);
+    let join = &only(&select.from).joins[0];
+    // Check alias is "key" with explicit AS
+    if let TableFactor::Table { alias, .. } = &join.relation {
+        let alias = alias.as_ref().unwrap();
+        assert_eq!(alias.name.value, "key");
+        assert!(alias.explicit);
+        assert_eq!(alias.columns.len(), 2);
+    } else {
+        panic!("Expected TableFactor::Table");
+    }
+}
